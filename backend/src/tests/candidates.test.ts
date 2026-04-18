@@ -130,6 +130,24 @@ describe('POST /api/candidates', () => {
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('rejects request when CV file is missing', async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .post('/api/candidates')
+      .field('firstName', 'Ada')
+      .field('lastName', 'Lovelace')
+      .field('email', 'ada@example.com')
+      .field('phone', '123456')
+      .field('address', 'London')
+      .field('education', 'Math')
+      .field('workExperience', 'Analytical Engine');
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toContain('cv');
+  });
+
   it('rejects unsupported file type', async () => {
     const app = buildTestApp();
 
@@ -149,6 +167,28 @@ describe('POST /api/candidates', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('creates candidate with DOCX and keeps backend file path', async () => {
+    const app = buildTestApp();
+
+    const response = await request(app)
+      .post('/api/candidates')
+      .field('firstName', 'Grace')
+      .field('lastName', 'Hopper')
+      .field('email', 'grace@example.com')
+      .field('phone', '123456')
+      .field('address', 'New York')
+      .field('education', 'Yale')
+      .field('workExperience', 'Navy')
+      .attach('cv', Buffer.from('docx-content'), {
+        filename: 'resume.docx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.body.data.cvFilePath).toBe('uploads/cvs/stored-cv.docx');
   });
 
   it('rejects duplicate candidate email', async () => {

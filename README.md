@@ -167,6 +167,26 @@ npm run build
 npm run test
 ```
 
+### Test Coverage Highlights
+
+Backend tests (`backend/src/tests/`):
+- `app.test.ts` validates successful CORS behavior and forbidden-origin handling.
+- `candidates.test.ts` validates:
+  - successful creation with PDF public path
+  - successful creation with DOCX backend path
+  - invalid email
+  - missing CV file
+  - unsupported file type
+  - duplicate email conflict
+
+Frontend tests (`frontend/src/tests/App.test.tsx`) validate:
+- Add Candidate CTA visibility on dashboard.
+- Required-fields validation behavior.
+- Invalid email client-side validation prevents API call.
+- Success flow with PDF shows confirmation and PDF link.
+- Success flow with DOCX shows confirmation without PDF link.
+- API/server failure error message rendering.
+
 See traceability matrix and smoke-check evidence in:
 - `docs/candidate-feature-evidence.md`
 

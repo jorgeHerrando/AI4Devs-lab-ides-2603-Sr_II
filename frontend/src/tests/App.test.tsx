@@ -10,6 +10,31 @@ afterEach(() => {
   jest.resetAllMocks();
 });
 
+const openFormAndFillValidFields = () => {
+  fireEvent.click(screen.getByRole('button', { name: /add candidate/i }));
+  fireEvent.change(screen.getByLabelText(/first name/i), {
+    target: { value: 'Ada' },
+  });
+  fireEvent.change(screen.getByLabelText(/last name/i), {
+    target: { value: 'Lovelace' },
+  });
+  fireEvent.change(screen.getByLabelText(/email/i), {
+    target: { value: 'ada@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText(/phone/i), {
+    target: { value: '123456' },
+  });
+  fireEvent.change(screen.getByLabelText(/address/i), {
+    target: { value: 'London' },
+  });
+  fireEvent.change(screen.getByLabelText(/education/i), {
+    target: { value: 'Math' },
+  });
+  fireEvent.change(screen.getByLabelText(/work experience/i), {
+    target: { value: 'Analytical Engine' },
+  });
+};
+
 test('shows Add Candidate action on dashboard', () => {
   render(<App />);
   expect(screen.getByRole('button', { name: /add candidate/i })).toBeInTheDocument();
@@ -41,28 +66,7 @@ test('shows confirmation after successful submission', async () => {
   });
 
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /add candidate/i }));
-  fireEvent.change(screen.getByLabelText(/first name/i), {
-    target: { value: 'Ada' },
-  });
-  fireEvent.change(screen.getByLabelText(/last name/i), {
-    target: { value: 'Lovelace' },
-  });
-  fireEvent.change(screen.getByLabelText(/email/i), {
-    target: { value: 'ada@example.com' },
-  });
-  fireEvent.change(screen.getByLabelText(/phone/i), {
-    target: { value: '123456' },
-  });
-  fireEvent.change(screen.getByLabelText(/address/i), {
-    target: { value: 'London' },
-  });
-  fireEvent.change(screen.getByLabelText(/education/i), {
-    target: { value: 'Math' },
-  });
-  fireEvent.change(screen.getByLabelText(/work experience/i), {
-    target: { value: 'Analytical Engine' },
-  });
+  openFormAndFillValidFields();
   const fileInput = screen.getByLabelText(/cv \(pdf or docx\)/i);
   const file = new File(['pdf'], 'resume.pdf', { type: 'application/pdf' });
   fireEvent.change(fileInput, { target: { files: [file] } });
@@ -72,6 +76,7 @@ test('shows confirmation after successful submission', async () => {
   await waitFor(() => {
     expect(screen.getByText(/has been added successfully/i)).toBeInTheDocument();
   });
+  expect(screen.getByRole('link', { name: /open stored pdf/i })).toBeInTheDocument();
 });
 
 test('shows server error message when request fails', async () => {
@@ -85,6 +90,21 @@ test('shows server error message when request fails', async () => {
   });
 
   render(<App />);
+  openFormAndFillValidFields();
+  const file = new File(['docx'], 'resume.docx', {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
+  fireEvent.change(screen.getByLabelText(/cv \(pdf or docx\)/i), {
+    target: { files: [file] },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: /save candidate/i }));
+
+  expect(await screen.findByText(/server unavailable/i)).toBeInTheDocument();
+});
+
+test('prevents submit on invalid email and does not call API', async () => {
+  render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /add candidate/i }));
   fireEvent.change(screen.getByLabelText(/first name/i), {
     target: { value: 'Ada' },
@@ -93,7 +113,7 @@ test('shows server error message when request fails', async () => {
     target: { value: 'Lovelace' },
   });
   fireEvent.change(screen.getByLabelText(/email/i), {
-    target: { value: 'ada@example.com' },
+    target: { value: 'invalid-email' },
   });
   fireEvent.change(screen.getByLabelText(/phone/i), {
     target: { value: '123456' },
@@ -107,14 +127,49 @@ test('shows server error message when request fails', async () => {
   fireEvent.change(screen.getByLabelText(/work experience/i), {
     target: { value: 'Analytical Engine' },
   });
-  const file = new File(['docx'], 'resume.docx', {
-    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  });
   fireEvent.change(screen.getByLabelText(/cv \(pdf or docx\)/i), {
-    target: { files: [file] },
+    target: {
+      files: [new File(['pdf'], 'resume.pdf', { type: 'application/pdf' })],
+    },
   });
 
   fireEvent.click(screen.getByRole('button', { name: /save candidate/i }));
 
-  expect(await screen.findByText(/server unavailable/i)).toBeInTheDocument();
+  expect(await screen.findByText(/email format is invalid/i)).toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('does not render PDF link when backend returns DOCX path', async () => {
+  (global.fetch as jest.Mock).mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      message: 'Candidate added successfully',
+      data: {
+        id: 2,
+        firstName: 'Grace',
+        lastName: 'Hopper',
+        email: 'grace@example.com',
+        cvFilePath: 'uploads/cvs/grace.docx',
+        createdAt: new Date().toISOString(),
+      },
+    }),
+  });
+
+  render(<App />);
+  openFormAndFillValidFields();
+  fireEvent.change(screen.getByLabelText(/cv \(pdf or docx\)/i), {
+    target: {
+      files: [
+        new File(['docx'], 'resume.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        }),
+      ],
+    },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /save candidate/i }));
+
+  await waitFor(() => {
+    expect(screen.getByText(/has been added successfully/i)).toBeInTheDocument();
+  });
+  expect(screen.queryByRole('link', { name: /open stored pdf/i })).toBeNull();
 });

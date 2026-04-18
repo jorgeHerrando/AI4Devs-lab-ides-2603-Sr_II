@@ -20,4 +20,13 @@ describe('GET /', () => {
       'http://localhost:3000',
     );
   });
+
+  it('rejects non-allowed CORS origin', async () => {
+    const response = await request(app)
+      .get('/')
+      .set('Origin', 'http://malicious.local');
+
+    expect(response.statusCode).toBe(403);
+    expect(response.body.error.code).toBe('CORS_FORBIDDEN');
+  });
 });
