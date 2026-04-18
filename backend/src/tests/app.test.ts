@@ -1,11 +1,23 @@
 import request from 'supertest';
-import { app } from '../index';
-import { Request, Response, NextFunction } from 'express'; // Import the necessary types
+import { createApp } from '../app';
 
 describe('GET /', () => {
-    it('responds with Hello World!', async () => {
-        const response = await request(app).get('/');
-        expect(response.statusCode).toBe(200);
-        expect(response.text).toBe('Hello World!');
-    });
+  const app = createApp({ corsOrigins: ['http://localhost:3000'] });
+
+  it('responds with Hola LTI!', async () => {
+    const response = await request(app).get('/');
+    expect(response.statusCode).toBe(200);
+    expect(response.text).toBe('Hola LTI!');
+  });
+
+  it('returns CORS header for allowed origins', async () => {
+    const response = await request(app)
+      .get('/')
+      .set('Origin', 'http://localhost:3000');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBe(
+      'http://localhost:3000',
+    );
+  });
 });

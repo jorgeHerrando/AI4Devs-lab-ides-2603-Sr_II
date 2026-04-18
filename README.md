@@ -94,6 +94,82 @@ To stop the Docker container, run the following command:
 docker-compose down
 ```
 
+## Add Candidate Feature Contract (EN)
+
+### Migration and Persistence
+
+Candidate table is created with Prisma migration:
+
+```sh
+cd backend
+npx prisma migrate dev --name add_candidate_table
+npm run prisma:generate
+```
+
+Generated migration file is stored under:
+- `backend/prisma/migrations/20260418221639_add_candidate_table/migration.sql`
+
+### API Contract
+
+- **Endpoint:** `POST /api/candidates`
+- **Content-Type:** `multipart/form-data`
+- **Required fields:** `firstName`, `lastName`, `email`, `phone`, `address`, `education`, `workExperience`
+- **Required file field:** `cv`
+- **Accepted file types:** `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+- **Max file size:** `5MB`
+
+Success response (`201`):
+- JSON includes `message` and `data` with candidate identifiers and `cvFilePath`.
+
+Error response shape:
+- `{ "error": { "code": "SOME_CODE", "message": "Readable message", "details": [] } }`
+
+Status codes:
+- `400` validation errors
+- `409` duplicated candidate email
+- `403` forbidden CORS origin
+- `500` unexpected server errors
+
+### CORS
+
+- Backend CORS allowlist uses `CORS_ORIGIN`.
+- Default allowed origin: `http://localhost:3000`.
+- Comma-separated origins are supported via env var.
+
+### File Storage Rules
+
+- Uploaded CV files are stored under backend path: `backend/uploads/cvs`.
+- If CV is PDF, the file is additionally copied to: `frontend/public/files`.
+- For PDF uploads, API returns a public path like `/files/<generated-name>.pdf`.
+
+### Architecture Notes
+
+Backend layering:
+- `routes` -> `controllers` -> `use-cases` -> `repositories/interfaces` -> `infrastructure`
+
+Frontend layering:
+- `pages` -> `components` -> `hooks` -> `services` + `domain`
+
+SOLID guidance used:
+- Single responsibility in controllers/components.
+- Dependency inversion via service and repository interfaces.
+- Interface segregation with small focused contracts.
+
+### Verification Commands
+
+```sh
+cd backend
+npm run build
+npm run test
+
+cd ../frontend
+npm run build
+npm run test
+```
+
+See traceability matrix and smoke-check evidence in:
+- `docs/candidate-feature-evidence.md`
+
 # LTI - Sistema de Seguimiento de Talento  | ES
 
 Este proyecto es una aplicación full-stack con un frontend en React y un backend en Express usando Prisma como ORM. El frontend se inicia con Create React App y el backend está escrito en TypeScript.
